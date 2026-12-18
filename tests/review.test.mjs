@@ -93,7 +93,7 @@ for (const service of Object.keys(keys)) {
     assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
     assert.match(text, /既存スレッド.+そのスレッドに返信/);
     assert.match(text, /Commentを選んでSubmit review/);
-    assert.match(text, /未送信のレビューは変更・送信しない/);
+    assert.match(text, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告/);
     assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
     assert.match(text, /新規スレッド数、返信数、各リンク/);
     assert.match(text, /指摘や追記がなければ投稿せず/);
@@ -153,4 +153,8 @@ for (const [reason,options,expected] of [
   ['changed field',{blur:true},[14,9]],['switched app',{leave:true},[14,9]]
 ]) test('stop / '+reason,()=>{
   const res=simulate('claude',options);assert.ok(res.error);assert.deepEqual(res.sent,expected);
+});
+test('stop / prompt too long',()=>{
+  const res=simulate('claude',{clipboard:'PRレビュー対象 '+base+'\n'+'x'.repeat(4000)});
+  assert.match(res.error.message,/4,000文字を超えています/);assert.deepEqual(res.sent,[]);
 });
