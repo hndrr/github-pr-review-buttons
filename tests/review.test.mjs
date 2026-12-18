@@ -92,27 +92,84 @@ for (const service of Object.keys(keys)) {
     assert.match(text, /GitHubに実際に投稿/);
     assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
     assert.match(text, /既存スレッド.+そのスレッドに返信/);
-    assert.match(text, /Commentを選んでSubmit review/);
+    if (service === 'chatgpt') {
+      assert.match(text, /Commentを選んでSubmit review/);
+      assert.match(text, /Resolve conversation/);
+      assert.match(text, /LGTM.+Commentを選んでSubmit review/);
+      assert.doesNotMatch(text, /add_repo|gh api|PENDING|Claudeによるレビュー/);
+    }
     assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
     assert.match(text, /新規スレッド数、返信数、各リンク/);
-    assert.match(text, /指摘や追記がなければ投稿せず/);
+    assert.match(text, /解決数.+LGTM/);
+    assert.doesNotMatch(text, /指摘や追記がなければ投稿せず|スレッドの解決はしない/);
     assert.doesNotMatch(text, /このチャットだけに回答|GitHubへの投稿・承認・変更はせず/);
   });
 
   test(service+' / check pending reviews before any GitHub write instructions',()=>{
     const text = fixture().click(service).clipboard;
-    const check = text.indexOf('行コメントや返信を書く前に');
+    const check = text.indexOf('書き込み前に');
     const publish = text.indexOf('GitHubに実際に投稿');
     assert.ok(check >= 0 && check < publish);
     const guard = text.slice(check, publish);
     assert.match(guard, /未送信のレビューがないか確認/);
-    assert.match(guard, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告して終了/);
+    assert.match(guard, /未送信のレビューがある場合は、それを変更・送信せず、投稿もスレッド解決もせずにその旨を報告して終了/);
     assert.match(guard, /未送信のレビューがないと確認できた場合のみ/);
-    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信','Submit review']) {
+    const submit = service === 'claude' ? 'gh api --method POST' : 'Submit review';
+    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信','LGTM',
+      service === 'claude' ? '/resolve ' : 'Resolve conversation',submit]) {
       assert.ok(text.indexOf(action) > publish, action);
     }
   });
+
+  test(service+' / resolve verified fixes and submit a single LGTM for a clean review',()=>{
+    const text = fixture().click(service).clipboard;
+    assert.match(text,/最新のコード.+すべて解消.+解決/);
+    assert.match(text,/古い差分.+判断できない.+解決しない/);
+    assert.match(text,/全差分.+指摘.+追記.+なければ.+LGTM.+1件/);
+    assert.match(text,/同じコミット.+LGTM.+重複/);
+    assert.match(text,/未確認.+LGTM.+投稿しない/);
+    assert.match(text,/投稿・解決の直前.+未送信レビュー.+中止/);
+    assert.match(text,/指摘.+総評だけで.+禁止/);
+  });
 }
+
+test('Claude uses the current PR for session access, REST reads, reviews and replies',()=>{
+  const ui=fixture();
+  ui.click('claude',{shiftKey:true});
+  ui.go('/other-owner/lib.v2/pull/17/commits/abc123');
+  const {clipboard:text,payload}=ui.click('claude');
+  assert.equal(payload,'claude|send|https://github.com/other-owner/lib.v2/pull/17');
+  assert.ok(text.startsWith('PRレビュー対象 https://github.com/other-owner/lib.v2/pull/17\n'));
+  assert.doesNotMatch(text,/demo|project-2|Submit review/);
+  const attach = text.indexOf('add_repo');
+  assert.ok(attach >= 0 && attach < text.indexOf('gh api'));
+  assert.ok(text.includes('{"owner":"other-owner","repo":"lib.v2","access":"push"}'));
+  assert.match(text,/git push.+禁止/);
+  assert.match(text,/gh api user --jq \.login/);
+  assert.match(text,/gh api --paginate/);
+  const endpoint = 'repos/other-owner/lib.v2/pulls/17';
+  for (const path of ['/files','/comments','/reviews']) {
+    assert.ok(text.slice(0,text.indexOf('PENDING')).includes(endpoint+path),path);
+  }
+  assert.match(text,/user\.login.+PENDING/);
+  assert.ok(text.includes('gh api --method POST '+endpoint+'/reviews --input -'));
+  assert.match(text,/event.+COMMENT.+commit_id.+head\.sha.+comments/);
+  assert.match(text,/body.+Claudeによるレビュー.+LGTM.+comments.+省略/);
+  assert.ok(text.includes('gh api '+endpoint+'/ccr/review_threads'));
+  assert.ok(text.includes('gh api --method POST '+endpoint+'/ccr/comments/{親コメントID}/resolve'));
+  assert.match(text,/comment_ids.+resolved が false.+先頭の数値ID.+再取得.+resolved が true/);
+  assert.doesNotMatch(text,/新規の行コメントがある場合だけ gh api|gh api graphql/);
+  assert.ok(text.includes('gh api --method POST '+endpoint+'/comments/{親コメントID}/replies'));
+  assert.match(text,/投稿結果が不明.+再送せず/);
+});
+
+test('Both review prompts fit the shortcut even with long repository names',()=>{
+  for (const service of Object.keys(keys)) {
+    const ui=fixture();
+    ui.go('/'+'a'.repeat(39)+'/'+'b'.repeat(100)+'/pull/1234567890/files');
+    assert.ok(ui.click(service).clipboard.length <= 4000);
+  }
+});
 
 // Exercise the actual JXA state machine against simulated Chrome tabs, AX elements and keys.
 function simulate(provider,opts={}) {
