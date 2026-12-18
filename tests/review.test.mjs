@@ -68,7 +68,6 @@ test('SPA, copy, canonical URL, untrusted events and double click',()=>{
   const copy = ui.click('claude',{shiftKey:true});
   assert.equal(copy.payload,undefined);
   assert.ok(copy.clipboard.startsWith('PRレビュー対象 '+base+'\n'));
-  assert.ok(copy.clipboard.includes('GitHubへの投稿・承認・変更はせず'));
   assert.equal(ui.click('chatgpt',{altKey:true}).payload,'chatgpt|draft|'+base);
   assert.equal(ui.click('claude').payload,undefined);
   ui.tick();ui.go('/demo/project-2/pull/8/commits/aabbee');
@@ -77,6 +76,30 @@ test('SPA, copy, canonical URL, untrusted events and double click',()=>{
     ui.go(path); assert.equal(ui.main.children.length,1);
   }
 });
+
+for (const service of Object.keys(keys)) {
+  test(service+' / request inline GitHub reviews and threaded replies in every mode',()=>{
+    const send = fixture().click(service);
+    const draft = fixture().click(service, {altKey:true});
+    const copy = fixture().click(service, {shiftKey:true});
+    assert.equal(send.payload, service+'|send|'+base);
+    assert.equal(draft.payload, service+'|draft|'+base);
+    assert.equal(copy.payload, undefined);
+    assert.equal(send.clipboard, draft.clipboard);
+    assert.equal(send.clipboard, copy.clipboard);
+    const text = send.clipboard;
+    assert.ok(text.length < 4000);
+    assert.match(text, /GitHubに実際に投稿/);
+    assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
+    assert.match(text, /既存スレッド.+そのスレッドに返信/);
+    assert.match(text, /Commentを選んでSubmit review/);
+    assert.match(text, /未送信のレビューは変更・送信しない/);
+    assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
+    assert.match(text, /新規スレッド数、返信数、各リンク/);
+    assert.match(text, /指摘や追記がなければ投稿せず/);
+    assert.doesNotMatch(text, /このチャットだけに回答|GitHubへの投稿・承認・変更はせず/);
+  });
+}
 
 // Exercise the actual JXA state machine against simulated Chrome tabs, AX elements and keys.
 function simulate(provider,opts={}) {
