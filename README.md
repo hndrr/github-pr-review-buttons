@@ -1,58 +1,105 @@
 # GitHub PR Review Buttons
 
-GitHub の PR 画面に「Claudeでレビュー」「ChatGPTでレビュー」を追加します。選んだ Chrome 拡張のサイドチャットに、該当行へのレビュー投稿を依頼します。既存のログインを使うため、API キーや常駐サーバーは不要です。
+Mac の Google Chrome で、GitHub の PR 画面に「Claudeでレビュー」と「ChatGPTでレビュー」を追加します。選んだ AI に、**Files changed の該当行へのコメントと既存スレッドへの返信**を日本語で依頼します。API キーや常駐サーバーは不要です。
 
-**v1.1.0 から通常クリックで GitHub への投稿を依頼します。** 更新するには Violentmonkey または Tampermonkey で既存のスクリプトを開き、[github-pr-review.user.js](./github-pr-review.user.js) の全文で置き換え、保存して PR を再読み込みします。Mac 側の変更は不要です。
+> [!IMPORTANT]
+> v1.1.0 では通常クリックで **GitHub への投稿を依頼します**。初回は Option を押しながらクリックすると、サイドチャットへの貼り付けまで確認できます。下書きを手動で送信すると投稿依頼が実行されます。
 
-| ボタンの押し方 | 動作 |
+| 操作 | 動作 |
 | --- | --- |
-| クリック | サイドチャットで行コメントと返信の投稿を依頼 |
-| Option ＋ クリック | チャットへの貼り付けまで。送信前に依頼文を編集できます |
-| Shift ＋ クリック | 投稿を依頼する文面のコピーだけ。Mac 側の設定なしで使えます |
+| Shift ＋ クリック | PR の URL と依頼文をコピー。Mac 側の設定は不要 |
+| Option ＋ クリック | サイドチャットを開いて依頼文を貼り付け、送信前に停止 |
+| 通常クリック | サイドチャットに依頼文を送信。選んだ AI がレビューと投稿を担当 |
 
-## レビューの投稿先
+どの操作でもクリップボードの中身が依頼文に置き換わります。
 
-- 新しい不具合や回帰は Files changed の該当行に、1件ずつ独立したスレッドとして投稿します。各指摘に重要度、発生条件、影響、最小限の修正案を含め、まとめて **Comment** でレビューを提出するよう依頼します。
-- 同じ問題の既存スレッドには、新しい根拠や修正案がある場合だけ返信します。重複投稿、スレッドの解決、既存の下書きの送信、承認、変更要求、マージは依頼しません。
-- 指摘や追記がない場合は投稿せず、チャットで報告します。行コメントを投稿できない場合は、PR 全体への通常コメントで代用せず、未投稿の内容と理由をチャットに残します。
+## v1.0.0 から更新する場合
 
-スクリプトが行うのはサイドチャットへの依頼までです。GitHub への投稿は選択した AI が行うため、権限や確認操作が必要な場合があります。投稿結果はチャットで報告されるスレッドのリンクから確認できます。
+1. Violentmonkey または Tampermonkey で既存の「GitHub PR Review • Claude / ChatGPT」を開きます。
+2. [github-pr-review.user.js](./github-pr-review.user.js) の全文で置き換え、保存して PR を再読み込みします。設定済みの Mac 側の `PR Review` はそのまま使えます。
+3. **Shift ＋ クリック**してテキストエディタに貼り付けます。先頭行に対象 PR の URL、続く本文に「GitHubに実際に投稿してください」とあれば更新済みです。
 
-## セットアップ
+## 初めて使う場合
 
-### 1. Chrome にボタンを追加
+### 1. Chrome にボタンを表示する
 
-1. Mac の Google Chrome に [Violentmonkey](https://violentmonkey.github.io/get-it/) または [Tampermonkey](https://www.tampermonkey.net/) と、使いたい拡張 [Claude](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) または [ChatGPT](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) を入れ、サイドチャットにログインします。
-2. `chrome://extensions/` でスクリプト管理拡張の「詳細」を開き、ユーザースクリプトの実行を許可します。Violentmonkey は拡張のメニューにある全体のスイッチもオンにします。
-3. [github-pr-review.user.js](./github-pr-review.user.js) のコードを全文コピーします。スクリプト管理拡張の新規スクリプト画面で、初期コードをすべて置き換えて保存します。
-4. GitHub の PR を再読み込みします。ボタンを **Shift ＋ クリック** すると依頼文をコピーできます。
+1. GitHub にログインしている Chrome プロファイルに、[Violentmonkey](https://violentmonkey.github.io/get-it/) または [Tampermonkey](https://www.tampermonkey.net/) を入れます。使いたい AI の公式拡張 [Claude](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) または [ChatGPT](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) にもログインします。
+2. アドレスバーに `chrome://extensions/` と入力し、スクリプト管理拡張の「詳細」で「ユーザー スクリプトを許可する」をオンにします。サイトへのアクセスが制限されている場合は `github.com` を許可します。
+3. Violentmonkey を使う場合は、ツールバーのアイコンを押して **Violentmonkey 本体のスイッチ** をオンにします。個別スクリプトがオンでも、本体がオフだと実行されません。
+4. [github-pr-review.user.js](./github-pr-review.user.js) を開き、コード欄のコピーボタンで全文をコピーします。スクリプト管理拡張で新規スクリプトを作り、初期コードをすべて置き換えて保存します。個別スクリプトもオンにします。
+5. `github.com/<owner>/<repo>/pull/<番号>` を開いて再読み込みします。PR ヘッダーの直下に両方のボタンが表示されます。ヘッダーを検出できない画面では本文の先頭に表示されます。
 
-### 2. Mac にショートカットを1つ作成
+### 2. サイドチャットの起動キーを確認する
+
+PR のタブで使いたい拡張のキーを押し、サイドチャットが開くことを確認してから閉じます。
+
+| 拡張 | Mac 側のスクリプトが送るキー |
+| --- | --- |
+| Claude | `⌘ E` |
+| ChatGPT | `⌘ Shift .`（ピリオド） |
+
+開かない場合は `chrome://extensions/shortcuts` で割り当てを確認します。別のキーを使う場合は、次の手順で貼り付けるコードの `targets` を合わせます。
+
+### 3. Mac に「PR Review」を作成する
+
+ボタンは macOS の「ショートカット」アプリに実行先を渡します。Claude と ChatGPT で共通のショートカットを1つ作ります。
 
 1. 「ショートカット」アプリの「設定」→「詳細」で「スクリプトの実行を許可」をオンにします。
-2. 新しいショートカットに **`PR Review`** と名前を付けます。半角スペースが1つ入ります。
-3. 「シェルスクリプトを実行」アクションを1つ追加し、シェルを `/bin/zsh`、入力を「ショートカットの入力」、入力の受け渡しを「引数として」にします。標準入力でも動作する構成です。
-4. [pr-review-mac.sh](./pr-review-mac.sh) を最後の `JXA` の行まで全文コピーし、アクションの初期コードを置き換えます。ファイルの保存場所を指定する必要はありません。
-5. PR を表示した Chrome で、サイドパネルを閉じた状態から **Option ＋ クリック** します。初回に Chrome が「ショートカット」を開くか確認したら許可します。macOS が Google Chrome と System Events の操作を求めた場合は、それぞれ許可します。
-6. キー操作が許可されていない場合は「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で、エラーに表示されたショートカットの実行元を許可します。設定後、もう一度 PR から試します。
+2. 「＋」で新規作成し、名前を **`PR Review`** にします。単語の間は半角スペース1つです。
+3. 「シェルスクリプトを実行」アクションを1つ追加し、下表のとおり設定します。
+4. [pr-review-mac.sh](./pr-review-mac.sh) の全文をコピーして、アクション内の初期コードをすべて置き換えます。末尾の `JXA` だけの行も含めます。
 
-初回テストで残った下書きは、送信するか消してから次の依頼を実行してください。開いているチャットをそのまま使うので、別の PR と会話を分けたい場合は先に新規チャットに切り替えます。
+| 設定項目 | 値 |
+| --- | --- |
+| シェル | `/bin/zsh` |
+| 入力 | 変数「ショートカットの入力」を選択 |
+| 入力の受け渡し | 「引数として」。標準入力にも対応 |
 
-## 動作と調整
+### 4. 投稿せずに動作を確認する
 
-- `github.com/<owner>/<repo>/pull/<番号>` とその配下が対象です。Files changed やコミット画面からも PR 本体の URL を渡します。対象の PR は選択したサービスの拡張が読み取ります。差分全体の取得は保証できません。
-- 依頼内容はユーザースクリプトの `instructions` で変更できます。先頭行の「PRレビュー対象」と URL は Mac 側の照合に使います。実行のたびにクリップボードは依頼文で置き換わります。
-- `chrome://extensions/shortcuts` の割り当てが異なる場合は Chrome 側の設定か Mac スクリプトの `targets` を変更します。初期設定は Claude が `⌘E`、ChatGPT が `⌘⇧.` です。
-- 入力欄の検出を約6秒待ちます。選択した拡張の入力欄を確認できない場合や、下書きがある場合は貼り付けません。送信直前にも PR・入力欄・クリップボード・本文を確認します。入力先を特定できなければ、サイドチャットに手動で `⌘V` できます。
-- パネルがすでに開いていて起動キーで閉じた場合は、開き直して入力欄を選びます。Chrome や拡張の更新でアクセシビリティ情報が変わると、自動入力が停止することがあります。
+1. Chrome で対象の PR を開き、サイドパネルを閉じた状態で **Option ＋ クリック** します。ショートカットアプリの再生ボタンから単独で実行すると、対象 PR の情報が渡りません。
+2. 初回に Chrome が「ショートカット」を開くか確認したら許可します。macOS から Google Chrome と System Events の操作を求められた場合は、それぞれ許可します。
+3. サイドチャットの入力欄に対象 PR の URL と依頼文が入り、未送信のまま止まれば成功です。**テスト用の下書きは送信せずに消します。** 既存の下書きがあると、次の自動入力は停止します。
 
-## テスト
+### 5. レビューを依頼して投稿結果を確認する
+
+対象の PR で使いたい AI のボタンを通常クリックします。Files changed やコミットの画面からでも PR 本体の URL が渡ります。既存の会話を引き継ぐため、PR ごとに分ける場合は先に新規チャットを開いておきます。
+
+- **新しい指摘**は原因となる差分行または行範囲に、1件につき1つのスレッドを作るよう依頼します。重要度、発生条件、影響、最小限の修正案を記載し、1件のレビューとして **Comment → Submit review** で提出します。
+- **既存の指摘**には追加の根拠や修正案がある場合だけ、そのスレッドに返信します。新たな指摘も追記もなければ GitHub には投稿しません。
+- **投稿結果**はチャットの新規スレッド数、返信数、各リンクから確認します。行に投稿できない場合は Conversation への通常コメントで代用せず、未投稿の指摘と理由、未確認の範囲をチャットに残すよう依頼します。
+
+スクリプトが自動化するのはチャットへの依頼送信までです。GitHub の操作には AI 側で追加の確認が必要な場合があります。依頼文では既存の未送信レビューの変更・送信、スレッドの解決、Approve、Request changes、マージ、コード変更を禁止しています。
+
+## うまく動かないとき
+
+### 「osascriptにはキー操作の送信は許可されません。 (1002)」
+
+Mac がキー操作をブロックしています。ショートカット内の「スクリプトの実行を許可」と、Mac を操作するためのアクセシビリティ権限は別の設定です。
+
+1. Mac の「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」を開き、「ショートカット」をオンにします。一覧にない場合は「＋」から「ショートカット」アプリを追加します。
+2. PR に戻り、サイドパネルを閉じて **Option ＋ クリック** で再確認します。
+3. macOS 15 以降で同じエラーが続く場合、[ShortcutsActions の許可で解消した報告](https://www.reddit.com/r/shortcuts/comments/1cxzfbc/shortcuts_is_not_allowed_to_send_keystrokes/)があります。追加が必要な場合は「＋」→ `⌘ Shift G` で `/System/Library/CoreServices/ShortcutsActions.app` を指定します。実行元は macOS のバージョンや起動方法によって異なります。
+
+### その他の症状
+
+| 症状 | 確認すること |
+| --- | --- |
+| ボタンが出ない | PR 詳細画面で、Chrome の実行許可、Violentmonkey 本体、個別スクリプトの3か所を確認し、再読み込みします。 |
+| ショートカットアプリが開くだけ | 名前が `PR Review` と一致するか、アクションに「ショートカットの入力」が渡っているか確認します。 |
+| パネルが閉じた、または入力欄を検出できない | パネルを閉じた状態から試します。スクリプトは約6秒間、対象のチャット入力欄を待ちます。手動で貼り付ける場合は、入力先を確認して `⌘ V` を押します。 |
+| 貼り付けや送信の前に停止した | 別タブへの移動、クリップボードの変更、既存の下書き、入力先や本文の不一致がないか確認します。再実行前に送信済みかどうかを確認します。 |
+| チャットに回答が出たが GitHub に投稿されない | 依頼文のバージョン、AI 側の操作許可や確認待ち、未投稿理由を確認します。再依頼の前に Files changed で既存のスレッドを確認します。 |
+
+## 依頼文の変更とテスト
+
+文面はユーザースクリプトの `instructions` で変更できます。先頭行の「PRレビュー対象」と URL は Mac 側の照合に使います。
 
 ```sh
 node --test tests/review.test.mjs
 zsh -n pr-review-mac.sh
 ```
 
-Node.js の標準機能で画面遷移、両サービスのキー操作、送信前の中止条件を模擬します。Mac 実機での権限・フォーカス・拡張との接続は、このテストに含まれません。
+テストは画面遷移、依頼内容、両拡張のキー操作、送信を中止する条件を模擬します。Mac 実機での権限やフォーカス、GitHub への実投稿は検証対象外です。
 
-[Mac の URL スキーム](https://support.apple.com/ja-jp/guide/shortcuts-mac/apd624386f42/mac) · [Claude in Chrome](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome) · [ChatGPT のサイドチャット](https://learn.chatgpt.com/docs/chrome-extension)
+[Mac の URL スキーム](https://support.apple.com/ja-jp/guide/shortcuts-mac/apd624386f42/mac) · [アクセシビリティの許可](https://support.apple.com/ja-jp/guide/mac-help/mh43185/mac) · [Claude in Chrome](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome) · [ChatGPT のサイドチャット](https://learn.chatgpt.com/docs/chrome-extension)
