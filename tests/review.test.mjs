@@ -121,7 +121,7 @@ function simulate(provider,opts={}) {
       if (opts.replaceClipboard) board.changeCount++;
     }
     if (key===9) {
-      field.AXValue=opts.edited?'edited':clipboard;
+      field.AXValue=opts.edited?'edited':board.stringForType();
       if (opts.blur) app.AXFocusedUIElement={...field};
       if (opts.leave) front.processIdentifier++;
     }
@@ -141,6 +141,17 @@ for (const service of Object.keys(keys)) {
   test(service+' / send',()=>assert.deepEqual(simulate(service),{sent:[keys[service],9,36],error:undefined}));
   test(service+' / draft',()=>assert.deepEqual(simulate(service,{draft:true}),{sent:[keys[service],9],error:undefined}));
   test(service+' / already focused',()=>assert.deepEqual(simulate(service,{open:true}).sent,[9,36]));
+
+  const prefix = 'PRレビュー対象 ' + base + '\n';
+  test(service+' / paste 4000-character prompt',()=>{
+    const res = simulate(service,{draft:true,clipboard:prefix.padEnd(4000,'x')});
+    assert.deepEqual(res,{sent:[keys[service],9],error:undefined});
+  });
+  test(service+' / stop before any key for 4001-character prompt',()=>{
+    const res = simulate(service,{clipboard:prefix.padEnd(4001,'x')});
+    assert.match(res.error.message,/4,000文字を超えています/);
+    assert.deepEqual(res.sent,[]);
+  });
 }
 test('Claude embedded frame',()=>assert.deepEqual(simulate('claude',{panel:'https://claude.ai/chrome/'}).sent,[14,9,36]));
 for (const [reason,options,expected] of [
@@ -153,8 +164,4 @@ for (const [reason,options,expected] of [
   ['changed field',{blur:true},[14,9]],['switched app',{leave:true},[14,9]]
 ]) test('stop / '+reason,()=>{
   const res=simulate('claude',options);assert.ok(res.error);assert.deepEqual(res.sent,expected);
-});
-test('stop / prompt too long',()=>{
-  const res=simulate('claude',{clipboard:'PRレビュー対象 '+base+'\n'+'x'.repeat(4000)});
-  assert.match(res.error.message,/4,000文字を超えています/);assert.deepEqual(res.sent,[]);
 });
