@@ -65,10 +65,18 @@ GitHub のプルリクエスト（PR）画面にレビューボタンを追加�
 
 Mac 版 Chrome と Violentmonkey の組み合わせでボタンの表示を確認しています。他の環境や、実際に投稿するまでの一連の動作は未検証です。
 
-## v1.1.1 への更新
+## v1.2.0 への更新
 
 1. [github-pr-review.user.js](./github-pr-review.user.js) を差し替えて保存し、PR を再読み込みします。
-2. Mac で自動入力を使う場合は、「PR Review」内のシェルスクリプトも [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。ChatGPT の自動送信と、4,000 文字を超えたときのエラー表示が更新されます。
+2. v1.1.1 からの更新はこれで完了です。それより前のバージョンで Mac の自動入力を使っている場合は、「PR Review」内のシェルスクリプトも [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。
+
+### Claude の GitHub アクセス
+
+「Claudeでレビュー」の依頼文は、Claude のクラウドセッションに対象 PR のリポジトリだけを `add_repo` で紐付け、`gh api`（REST）で差分の取得からレビューの投稿まで行うよう指示します。Mac への `gh` のインストールは不要です。
+
+**依頼文を送信すると、Claude に対象リポジトリの `push` 権限付きの紐付けを依頼します。** 公開リポジトリで検証したところ、`read` では GitHub API が 403 を返し、`push` で PR と変更ファイルを取得できました。依頼文では実際の `git push` やコード変更を禁止しています。権限や認証の問題で取得できない場合は、投稿せずに理由をチャットで報告するよう指示します。
+
+ChatGPT の依頼文は従来どおりです。
 
 ## 通常クリック時の投稿内容
 
@@ -86,7 +94,7 @@ Mac 版 Chrome と Violentmonkey の組み合わせでボタンの表示を確�
 
 今回だけ依頼文を変えるには、Option ＋ クリックで下書きを開き、送信前に編集します。
 
-毎回の依頼内容を変えるには、[github-pr-review.user.js](./github-pr-review.user.js) の `instructions` を編集し、保存して PR を再読み込みします。変更は両方のボタンに反映されます。
+毎回の依頼内容を変えるには、[github-pr-review.user.js](./github-pr-review.user.js) の `reviewPrompt` 内の `instructions` を編集し、保存して PR を再読み込みします。共通部分の変更は両方のボタンに反映されます。`claude ?` の分岐で Claude 専用の手順を指定しています。
 
 ### 投稿せずテスト項目を作る
 

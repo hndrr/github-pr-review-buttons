@@ -92,7 +92,10 @@ for (const service of Object.keys(keys)) {
     assert.match(text, /GitHubに実際に投稿/);
     assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
     assert.match(text, /既存スレッド.+そのスレッドに返信/);
-    assert.match(text, /Commentを選んでSubmit review/);
+    if (service === 'chatgpt') {
+      assert.match(text, /Commentを選んでSubmit review/);
+      assert.doesNotMatch(text, /add_repo|gh api|PENDING|Claudeによるレビュー/);
+    }
     assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
     assert.match(text, /新規スレッド数、返信数、各リンク/);
     assert.match(text, /指摘や追記がなければ投稿せず/);
@@ -108,11 +111,37 @@ for (const service of Object.keys(keys)) {
     assert.match(guard, /未送信のレビューがないか確認/);
     assert.match(guard, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告して終了/);
     assert.match(guard, /未送信のレビューがないと確認できた場合のみ/);
-    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信','Submit review']) {
+    const submit = service === 'claude' ? 'gh api --method POST' : 'Submit review';
+    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信',submit]) {
       assert.ok(text.indexOf(action) > publish, action);
     }
   });
 }
+
+test('Claude uses the current PR for session access, REST reads, reviews and replies',()=>{
+  const ui=fixture();
+  ui.click('claude',{shiftKey:true});
+  ui.go('/other-owner/lib.v2/pull/17/commits/abc123');
+  const {clipboard:text,payload}=ui.click('claude');
+  assert.equal(payload,'claude|send|https://github.com/other-owner/lib.v2/pull/17');
+  assert.ok(text.startsWith('PRレビュー対象 https://github.com/other-owner/lib.v2/pull/17\n'));
+  assert.doesNotMatch(text,/demo|project-2|Submit review/);
+  const attach = text.indexOf('add_repo');
+  assert.ok(attach >= 0 && attach < text.indexOf('gh api'));
+  assert.ok(text.includes('{"owner":"other-owner","repo":"lib.v2","access":"push"}'));
+  assert.match(text,/git push.+禁止/);
+  assert.match(text,/gh api user --jq \.login/);
+  assert.match(text,/gh api --paginate/);
+  const endpoint = 'repos/other-owner/lib.v2/pulls/17';
+  for (const path of ['/files','/comments','/reviews']) {
+    assert.ok(text.slice(0,text.indexOf('PENDING')).includes(endpoint+path),path);
+  }
+  assert.match(text,/user\.login.+PENDING/);
+  assert.ok(text.includes('gh api --method POST '+endpoint+'/reviews --input -'));
+  assert.match(text,/event.+COMMENT.+commit_id.+head\.sha.+comments/);
+  assert.ok(text.includes('gh api --method POST '+endpoint+'/comments/{親コメントID}/replies'));
+  assert.match(text,/投稿結果が不明.+再送せず/);
+});
 
 // Exercise the actual JXA state machine against simulated Chrome tabs, AX elements and keys.
 function simulate(provider,opts={}) {
