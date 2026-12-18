@@ -62,6 +62,54 @@ function editor(app, target) {
   return null;
 }
 
+function hasSendLabel(node) {
+  const name = textOf(ax(node, 'AXDescription')) || textOf(ax(node, 'AXTitle')) || textOf(ax(node, 'AXHelp'));
+  // 音声入力や生成停止に切り替わるボタンもあるため、位置や DOM ID だけでは押さない。
+  return /^(?:send(?: (?:message|prompt))?|(?:(?:メッセージ|プロンプト)を)?送信(?:する)?)(?:\s*[（(](?:enter|return)[）)])?$/i.test(name.trim());
+}
+
+// 入力欄に近いグループから探す。別の Web 領域や会話履歴には降りない。
+function chatGPTSendButton(field) {
+  let budget = 80;
+  for (let branch = field, level = 0; level < 8; level++) {
+    const parent = ax(branch, 'AXParent');
+    if (!parent) break;
+    const role = textOf(ax(parent, 'AXRole'));
+    if (role === 'AXWebArea' && level > 0) break;
+    let found = null;
+    const scan = (group, depth) => {
+      const raw = ax(group, 'AXChildren');
+      const children = raw ? ObjC.unwrap(raw) : [];
+      for (let i = 0; i < children.length && budget > 0; i++) {
+        const child = children[i];
+        if ($.CFEqual(child, branch)) continue;
+        budget--;
+        const kind = textOf(ax(child, 'AXRole'));
+        if (kind === 'AXButton' && hasSendLabel(child)) {
+          if (found) throw new Error('ChatGPT の送信ボタンを特定できないため停止しました。');
+          found = child;
+        } else if (depth > 0 && (kind === 'AXGroup' || kind === 'AXToolbar')) {
+          scan(child, depth - 1);
+        }
+      }
+    };
+    scan(parent, role === 'AXWebArea' ? 0 : 4);
+    if (budget === 0) {
+      if (found) throw new Error('ChatGPT の送信ボタンを一つに絞れないため停止しました。');
+      return null;
+    }
+    if (found) return found;
+    if (role === 'AXWebArea' || role === 'AXForm' || role === 'AXDialog') break;
+    branch = parent;
+  }
+  return null;
+}
+
+function enabled(button) {
+  const flag = ax(button, 'AXEnabled');
+  return !!(flag && ObjC.unwrap(flag));
+}
+
 function run(argv) {
   const match = /^(claude|chatgpt)\|(send|draft)\|(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*)$/.exec(String(argv[0] || '').trim());
   if (!match) throw new Error('ショートカットの入力を確認してください。GitHubのPR画面から実行します。');
@@ -120,17 +168,49 @@ function run(argv) {
   if (!dest || !$.CFEqual(field, dest) || value(dest) !== '') throw new Error('入力欄が変わったため停止しました。');
   events.keyCode(9, {using: ['command down']}); // ⌘V
   if (match[2] === 'draft') return;
-  for (let n = 0; n < 16; n++) {
-    delay(0.10);
+  const chatGPT = target === targets.chatgpt;
+  let stable = 0, sawButton = false;
+  for (let n = 0; n < (chatGPT ? 32 : 16); n++) {
+    delay(chatGPT ? 0.15 : 0.10);
     const current = editor(app, target);
     if (!current || !$.CFEqual(current, dest)) break;
-    if (value(current) !== prompt) continue;
+    if (value(current) !== prompt) {
+      if (stable) break;
+      continue;
+    }
+    let button = null;
+    if (chatGPT) {
+      if (++stable < 3) continue;
+      button = chatGPTSendButton(current);
+      if (button) {
+        sawButton = true;
+        if (!enabled(button)) continue;
+      } else if (sawButton || stable < 10) {
+        // ボタンが一度も見つからない場合だけ、入力が安定してから Return を使う。
+        continue;
+      }
+    }
     guard();
     const last = editor(app, target);
     if (!last || !$.CFEqual(last, dest) || value(last) !== prompt) break;
-    events.keyCode(36); // Return
+    if (button) {
+      if (textOf(ax(button, 'AXRole')) !== 'AXButton' || !hasSendLabel(button) || !enabled(button)) continue;
+      if ($.AXUIElementPerformAction(button, $('AXPress')) !== 0)
+        throw new Error('ChatGPT の送信操作を確認できません。再送せず、チャット欄を確認してください。');
+    } else {
+      events.keyCode(36); // Return
+    }
+    if (chatGPT) {
+      // 通信の遅延があっても二度送信しない。
+      for (let i = 0; i < 12; i++) {
+        delay(0.2);
+        if (value(dest) !== prompt) return;
+      }
+      throw new Error('ChatGPT の入力欄に依頼文が残っています。二重送信を避けるため再送していません。');
+    }
     return;
   }
+  if (sawButton) throw new Error('ChatGPT の送信ボタンが使えないか、入力欄が変わったため停止しました。');
   throw new Error('入力内容を確認できなかったため、Returnは押していません。チャット欄を確認してください。');
 }
 JXA
