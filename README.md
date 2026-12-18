@@ -27,8 +27,10 @@ Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
 
 ## セットアップ
 
-**ChatGPT の自動送信を更新するには**、Mac の「PR Review」内のシェルスクリプトを [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。<br>
-ユーザースクリプトが v1.0.0 の場合は、[github-pr-review.user.js](./github-pr-review.user.js) も差し替えて PR を再読み込みします。
+### v1.1.1 への更新
+
+1. [github-pr-review.user.js](./github-pr-review.user.js) を差し替えて保存し、PR を再読み込みします。
+2. Mac で自動入力を使う場合は、「PR Review」内のシェルスクリプトも [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。ChatGPT の自動送信と、4,000 文字を超えたときのエラー表示が更新されます。
 
 ### 1. Chrome にボタンを追加
 
@@ -62,6 +64,7 @@ Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
 
 ## 通常クリック時の投稿内容
 
+- 行コメントや返信を書く前に、未送信のレビューを確認します。すでにある場合は下書きに触れず、チャットで報告して終了します。
 - 新しい指摘は Files changed の該当行に1件ずつスレッドを作り、**Comment → Submit review** でまとめて提出します。
 - 既存スレッドには新しい根拠や修正案がある場合だけ返信します。
 - 指摘も追記もなければ投稿しません。承認・変更要求・マージは行わないよう指示します。

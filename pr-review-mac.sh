@@ -120,8 +120,10 @@ function run(argv) {
   const readPrompt = () => clean(textOf(board.stringForType($.NSPasteboardTypeString)));
   const prefix = 'PRレビュー対象 ' + url + '\n';
   const prompt = readPrompt();
-  if (prompt.indexOf(prefix) !== 0 || prompt.length <= prefix.length || prompt.length > 4000)
+  if (prompt.indexOf(prefix) !== 0 || prompt.length <= prefix.length)
     throw new Error('依頼文とPRが一致しません。PR画面のボタンを押し直してください。');
+  if (prompt.length > 4000)
+    throw new Error('依頼文が4,000文字を超えています。instructionsを短くしてください。');
   const stamp = board.changeCount;
   if (!chrome.running() || !chrome.windows.length) throw new Error('Chromeが開いていません。');
   const tab = chrome.windows[0].activeTab.id();

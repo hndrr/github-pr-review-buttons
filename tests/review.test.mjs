@@ -93,11 +93,24 @@ for (const service of Object.keys(keys)) {
     assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
     assert.match(text, /既存スレッド.+そのスレッドに返信/);
     assert.match(text, /Commentを選んでSubmit review/);
-    assert.match(text, /未送信のレビューは変更・送信しない/);
     assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
     assert.match(text, /新規スレッド数、返信数、各リンク/);
     assert.match(text, /指摘や追記がなければ投稿せず/);
     assert.doesNotMatch(text, /このチャットだけに回答|GitHubへの投稿・承認・変更はせず/);
+  });
+
+  test(service+' / check pending reviews before any GitHub write instructions',()=>{
+    const text = fixture().click(service).clipboard;
+    const check = text.indexOf('行コメントや返信を書く前に');
+    const publish = text.indexOf('GitHubに実際に投稿');
+    assert.ok(check >= 0 && check < publish);
+    const guard = text.slice(check, publish);
+    assert.match(guard, /未送信のレビューがないか確認/);
+    assert.match(guard, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告して終了/);
+    assert.match(guard, /未送信のレビューがないと確認できた場合のみ/);
+    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信','Submit review']) {
+      assert.ok(text.indexOf(action) > publish, action);
+    }
   });
 }
 
@@ -125,7 +138,7 @@ function simulate(provider,opts={}) {
       if (opts.replaceClipboard) board.changeCount++;
     }
     if (key===9) {
-      field.AXValue=opts.edited?'edited':clipboard;
+      field.AXValue=opts.edited?'edited':board.stringForType();
       if (opts.blur) app.AXFocusedUIElement={...field};
       if (opts.leave) front.processIdentifier++;
     }
@@ -157,6 +170,17 @@ for (const service of Object.keys(keys)) {
   test(service+' / send',()=>assert.deepEqual(simulate(service),{sent:[keys[service],9,36],error:undefined}));
   test(service+' / draft',()=>assert.deepEqual(simulate(service,{draft:true}),{sent:[keys[service],9],error:undefined}));
   test(service+' / already focused',()=>assert.deepEqual(simulate(service,{open:true}).sent,[9,36]));
+
+  const prefix = 'PRレビュー対象 ' + base + '\n';
+  test(service+' / paste 4000-character prompt',()=>{
+    const res = simulate(service,{draft:true,clipboard:prefix.padEnd(4000,'x')});
+    assert.deepEqual(res,{sent:[keys[service],9],error:undefined});
+  });
+  test(service+' / stop before any key for 4001-character prompt',()=>{
+    const res = simulate(service,{clipboard:prefix.padEnd(4001,'x')});
+    assert.match(res.error.message,/4,000文字を超えています/);
+    assert.deepEqual(res.sent,[]);
+  });
 }
 test('Claude embedded frame',()=>assert.deepEqual(simulate('claude',{panel:'https://claude.ai/chrome/'}).sent,[14,9,36]));
 for (const [reason,options,expected] of [
