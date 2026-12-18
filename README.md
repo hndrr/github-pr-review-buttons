@@ -1,68 +1,78 @@
 # GitHub PR Review Buttons
 
-GitHub の PR 画面から、Claude または ChatGPT に日本語でレビューを依頼します。
+GitHub のプルリクエスト（PR）画面にレビューボタンを追加します。Claude か ChatGPT を選んで、日本語でレビューを依頼できます。
 
-| 操作 | 動作 |
+<img src="./docs/images/review-buttons.png" width="704" alt="GitHub の PR 画面で、Conversation などのタブのすぐ下に並ぶ2つのレビューボタン">
+
+| 操作 | 結果 |
 | --- | --- |
-| クリック | **GitHub への行コメント・返信の投稿を依頼** |
-| Option ＋ クリック | サイドチャットに貼り付けて送信前に停止 |
-| Shift ＋ クリック | PR の URL と依頼文をコピー |
+| Shift ＋ クリック | PR の URL と依頼文をコピーする |
+| Option ＋ クリック | サイドチャットに貼り付け、送信前に止まる |
+| クリック | 依頼文を自動送信し、**GitHub への行コメントと返信の投稿を依頼する** |
 
-通常クリックでは ChatGPT の送信ボタンを自動で押します。ボタンが見つからない場合のみ `Enter` を自動入力します。<br>
-どの操作でもクリップボードを上書きします。
+どの操作でもクリップボードを上書きします。コピーや下書きにも GitHub への投稿指示が含まれるため、チャットで回答だけを受け取りたいときは送信前に[依頼文を変更してください](#依頼文のカスタマイズ)。
 
-## 動作環境
+## セットアップ
 
-- ブラウザは Google Chrome（対象は `github.com` のみ）
-- スクリプト管理は [Violentmonkey](https://violentmonkey.github.io/get-it/) または [Tampermonkey](https://www.tampermonkey.net/)
-- 自動送信には macOS の「ショートカット」と下記の公式拡張のいずれかが必要です。
+対象は Google Chrome で開いた `github.com` の PR です。**コピーだけなら手順1で完了です。** サイドチャットへの自動入力・送信を使う場合は、Mac で手順3まで進めてください。
 
-| 公式拡張 | サイドチャットの起動キー |
+### 1. Chrome にレビューボタンを追加する
+
+1. Google Chrome に [Violentmonkey](https://violentmonkey.github.io/get-it/) または [Tampermonkey](https://www.tampermonkey.net/) をインストールします。
+2. `chrome://extensions/` でインストールした拡張機能の「詳細」を開き、「ユーザー スクリプトを許可する」をオンにします。Violentmonkey では本体のスイッチもオンにします。
+3. 拡張機能で新規スクリプトを作り、[github-pr-review.user.js](./github-pr-review.user.js) の全文を貼り付けて保存します。
+4. `github.com` にログインして PR を開きます。すでに開いている場合は再読み込みします。
+
+「Claudeでレビュー」と「ChatGPTでレビュー」が並んだら、**Shift キーを押しながら**どちらかをクリックします。「依頼文をコピーしました」と表示されれば成功です。
+
+### 2. Mac でサイドチャットへの自動入力を設定する
+
+使いたい AI の公式拡張機能を Chrome にインストールし、ログインします。
+
+| 公式拡張機能 | サイドチャットの起動キー |
 | --- | --- |
 | [Claude](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) | `⌘ E` |
 | [ChatGPT](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) | `⌘ Shift .`（ピリオド） |
 
-Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
-他の環境と、実際に投稿するまでの一連の動作は未検証です。
+#### 「PR Review」を作る
 
-## セットアップ
+1. Mac の「ショートカット」アプリで「設定」→「詳細」を開き、「スクリプトの実行を許可」をオンにします。
+2. 「クイックアクション」を選び、画面上部の「＋」をクリックします。
+3. 名前を `PR Review` にします。`PR` と `Review` の間には半角スペースを1つ入れます。
 
-### v1.1.1 への更新
+<img src="./docs/images/pr-review-shortcut.png" width="704" alt="「クイックアクション」画面の上部にある「＋」ボタンと、作成した「PR Review」">
+
+#### 「シェルスクリプトを実行」を設定する
+
+1. `PR Review` の編集画面で「シェルスクリプトを実行」を検索して追加します。
+2. 最初から入っているコードを [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。末尾の `JXA` まで含めてください。
+3. コード欄の下で、黄色い枠内の3項目を設定します。
+
+<img src="./docs/images/shell-input.png" width="536" alt="シェルは zsh、入力は「ショートカットの入力」、入力を渡す方法は「引数として」を選んだ状態">
+
+| 項目 | 設定 |
+| --- | --- |
+| シェル | `zsh`（`/bin/zsh`） |
+| 入力 | 変数「ショートカットの入力」 |
+| 入力を渡す方法 | 引数として |
+
+### 3. 送信せずに自動入力を試す
+
+1. Chrome で PR を開き、サイドパネルを閉じます。
+2. **Option キーを押しながら**、使いたい AI のレビューボタンをクリックします。
+3. 初回は画面の案内に従い、ショートカットの起動と Chrome・System Events の操作を許可します。
+4. サイドチャットの入力欄に対象 PR の URL と依頼文が入ったら、**送信せずに下書きを消します**。
+
+Mac 版 Chrome と Violentmonkey の組み合わせでボタンの表示を確認しています。他の環境や、実際に投稿するまでの一連の動作は未検証です。
+
+## v1.1.1 への更新
 
 1. [github-pr-review.user.js](./github-pr-review.user.js) を差し替えて保存し、PR を再読み込みします。
 2. Mac で自動入力を使う場合は、「PR Review」内のシェルスクリプトも [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。ChatGPT の自動送信と、4,000 文字を超えたときのエラー表示が更新されます。
 
-### 1. Chrome にボタンを追加
-
-1. GitHub と使いたい AI の公式拡張にログインします。
-2. `chrome://extensions/` でスクリプト管理拡張の「詳細」を開きます。
-3. 「ユーザー スクリプトを許可する」をオンにします。
-4. Violentmonkey では **本体のスイッチ** もオンにします。
-5. 新規スクリプトに [github-pr-review.user.js](./github-pr-review.user.js) の全文を貼り付けて保存します。
-6. PR を再読み込みし、ヘッダー直下の「Claudeでレビュー」「ChatGPTでレビュー」を確認します。
-
-コピーだけならここまでで使えます。
-
-### 2. Mac にショートカットを作成
-
-1. 「ショートカット」→「設定」→「詳細」で「スクリプトの実行を許可」をオンにします。
-2. 「＋」で `PR Review` を作成します（半角スペース1つ）。
-3. 「シェルスクリプトを実行」を追加し、下表のとおり設定します。
-4. 初期コードを [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。末尾の `JXA` も含めます。
-
-| 項目 | 設定 |
-| --- | --- |
-| シェル | `/bin/zsh` |
-| 入力 | 変数「ショートカットの入力」 |
-| 入力の受け渡し | 引数として |
-
-### 3. 投稿せずに確認
-
-1. PR でサイドパネルを閉じ、**Option ＋ クリック**します。
-2. 初回は画面の案内に従い、ショートカットの起動と Chrome・System Events の操作を許可します。
-3. チャットに PR の URL と依頼文が入ったら、**送信せずに下書きを消します**。
-
 ## 通常クリック時の投稿内容
+
+通常のクリックでは、サイドチャットに次の内容でレビューを依頼します。ChatGPT では送信ボタンを自動で押し、ボタンが見つからない場合だけ `Enter` を入力します。
 
 - 行コメントや返信を書く前に、未送信のレビューを確認します。すでにある場合は下書きに触れず、チャットで報告して終了します。
 - 新しい指摘は Files changed の該当行に1件ずつスレッドを作り、**Comment → Submit review** でまとめて提出します。
@@ -74,8 +84,9 @@ Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
 
 ## 依頼文のカスタマイズ
 
-両ボタン共通の `instructions` で、作業内容・言語・投稿先を変更できます。<br>
-編集後は保存して PR を再読み込みします。今回だけ変える場合は Option ＋ クリックで編集できます。
+今回だけ依頼文を変えるには、Option ＋ クリックで下書きを開き、送信前に編集します。
+
+毎回の依頼内容を変えるには、[github-pr-review.user.js](./github-pr-review.user.js) の `instructions` を編集し、保存して PR を再読み込みします。変更は両方のボタンに反映されます。
 
 ### 投稿せずテスト項目を作る
 
@@ -106,7 +117,7 @@ Claude は Cowork、ChatGPT は利用中のサイドチャットで有効なス�
 | 症状 | 確認箇所 |
 | --- | --- |
 | ボタンが出ない | Chrome の実行許可、Violentmonkey 本体、個別スクリプトの3か所 |
-| ショートカットが開くだけ | 名前が `PR Review` で、入力が「ショートカットの入力」か |
+| ショートカットが開くだけ | 名前が `PR Review` か、[シェルスクリプトの設定](#シェルスクリプトを実行を設定する)で「ショートカットの入力」を選んでいるか |
 | パネルが開かない | `chrome://extensions/shortcuts` のキー割り当て |
 | 入力・送信が止まる | チャットの下書き、入力先、タブやクリップボードの変更 |
 | 投稿されない | AI 側の確認待ち、GitHub の権限、チャットの未投稿理由 |
