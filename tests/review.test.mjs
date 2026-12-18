@@ -93,11 +93,24 @@ for (const service of Object.keys(keys)) {
     assert.match(text, /差分行または行範囲に、1件につき1つの行コメント/);
     assert.match(text, /既存スレッド.+そのスレッドに返信/);
     assert.match(text, /Commentを選んでSubmit review/);
-    assert.match(text, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告/);
     assert.match(text, /Conversationへの通常コメント.+Approve、Request changes.+禁止/);
     assert.match(text, /新規スレッド数、返信数、各リンク/);
     assert.match(text, /指摘や追記がなければ投稿せず/);
     assert.doesNotMatch(text, /このチャットだけに回答|GitHubへの投稿・承認・変更はせず/);
+  });
+
+  test(service+' / check pending reviews before any GitHub write instructions',()=>{
+    const text = fixture().click(service).clipboard;
+    const check = text.indexOf('行コメントや返信を書く前に');
+    const publish = text.indexOf('GitHubに実際に投稿');
+    assert.ok(check >= 0 && check < publish);
+    const guard = text.slice(check, publish);
+    assert.match(guard, /未送信のレビューがないか確認/);
+    assert.match(guard, /未送信のレビューがある場合は、それを変更・送信せず、何も投稿せずにその旨を報告して終了/);
+    assert.match(guard, /未送信のレビューがないと確認できた場合のみ/);
+    for (const action of ['新しいレビュースレッドを作成','そのスレッドに返信','Submit review']) {
+      assert.ok(text.indexOf(action) > publish, action);
+    }
   });
 }
 
