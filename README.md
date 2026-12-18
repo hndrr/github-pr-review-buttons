@@ -8,6 +8,7 @@ GitHub の PR 画面から、Claude または ChatGPT に日本語でレビュ�
 | Option ＋ クリック | サイドチャットに貼り付けて送信前に停止 |
 | Shift ＋ クリック | PR の URL と依頼文をコピー |
 
+通常クリックでは ChatGPT の送信ボタンを自動で押します。ボタンが見つからない場合のみ `Enter` を自動入力します。<br>
 どの操作でもクリップボードを上書きします。
 
 ## 動作環境
@@ -21,13 +22,13 @@ GitHub の PR 画面から、Claude または ChatGPT に日本語でレビュ�
 | [Claude](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) | `⌘ E` |
 | [ChatGPT](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) | `⌘ Shift .`（ピリオド） |
 
-Mac 版 Chrome 158 ＋ Violentmonkey でボタン表示を確認済みです。<br>
+Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
 他の環境と、実際に投稿するまでの一連の動作は未検証です。
 
 ## セットアップ
 
-**v1.0.0 から更新する場合**は、[github-pr-review.user.js](./github-pr-review.user.js) を差し替えて PR を再読み込みします。<br>
-Mac 側の変更は不要です。
+**ChatGPT の自動送信を更新するには**、Mac の「PR Review」内のシェルスクリプトを [pr-review-mac.sh](./pr-review-mac.sh) の全文で置き換えます。<br>
+ユーザースクリプトが v1.0.0 の場合は、[github-pr-review.user.js](./github-pr-review.user.js) も差し替えて PR を再読み込みします。
 
 ### 1. Chrome にボタンを追加
 

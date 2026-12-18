@@ -110,6 +110,10 @@ function simulate(provider,opts={}) {
   const front={processIdentifier:23,bundleIdentifier:'com.google.Chrome'};
   const field={AXRole:opts.role||'AXTextArea',AXValue:opts.existing||'',
     AXParent:{AXRole:'AXGroup',AXParent:{AXRole:'AXWebArea',AXURL:{absoluteString:opts.panel || 'chrome-extension://'+ids[provider]+'/sidepanel.html'}}}};
+  const composer = field.AXParent;
+  composer.AXChildren = [field, ...(opts.controls || [])];
+  composer.AXParent.AXChildren = [composer, ...(opts.outside || [])];
+  let elapsed = 0;
   const app={AXFocusedUIElement:opts.open?field:{AXRole:'AXButton'}};
   const chrome={running:()=>true,windows:[{activeTab:{id:()=>id,url:()=>activeURL}}],activate(){}};
   const events={keyCode(key,mod){
@@ -125,13 +129,25 @@ function simulate(provider,opts={}) {
       if (opts.blur) app.AXFocusedUIElement={...field};
       if (opts.leave) front.processIdentifier++;
     }
+    if (key===36 && !opts.keepText) field.AXValue='';
   }};
   const $=Object.assign(x=>x,{
     NSPasteboard:{generalPasteboard:board},NSWorkspace:{sharedWorkspace:{frontmostApplication:front}},
     AXUIElementCreateApplication:()=>app,CFEqual:(a,b)=>a===b,
+    AXUIElementPerformAction(button,action){
+      assert.equal(action,'AXPress');
+      sent.push(action);
+      opts.onPress?.(button,elapsed);
+      if (!opts.keepText && !opts.pressError) field.AXValue='';
+      return opts.pressError || 0;
+    },
     AXUIElementCopyAttributeValue(el,name,ref){if (!(name in el)) return -1;ref[0]=el[name];return 0;}
   });
-  const env={$, ObjC:{import(){},unwrap:x=>x,castRefToObject:x=>x},Ref:()=>[],delay(){},
+  const env={$, ObjC:{import(){},unwrap:x=>x,castRefToObject:x=>x},Ref:()=>[],delay(seconds){
+    if (!sent.includes(9)) return;
+    elapsed += seconds;
+    opts.onWait?.({elapsed,field,app,board,front,chrome,composer});
+  },
     Application:name=>name==='Google Chrome'?chrome:events};
   let error;
   try {runInNewContext(runner,env);env.run([opts.payload||payload]);}catch(e){error=e;}
@@ -164,4 +180,76 @@ for (const [reason,options,expected] of [
   ['changed field',{blur:true},[14,9]],['switched app',{leave:true},[14,9]]
 ]) test('stop / '+reason,()=>{
   const res=simulate('claude',options);assert.ok(res.error);assert.deepEqual(res.sent,expected);
+});
+
+const sendButton = (name='送信') => ({AXRole:'AXButton',AXDescription:name,AXEnabled:true});
+const pressed = [47,9,'AXPress'];
+
+test('ChatGPT waits for a delayed and then enabled send button in the composer',()=>{
+  const button=sendButton('プロンプトを送信する');
+  button.AXEnabled=false;
+  const toolbar={AXRole:'AXToolbar',AXChildren:[sendButton('音声入力')]};
+  const res=simulate('chatgpt',{
+    controls:[{AXRole:'AXGroup',AXChildren:[toolbar]}],
+    onWait({elapsed}){
+      if (elapsed>0.8) toolbar.AXChildren=[button];
+      if (elapsed>2.1) button.AXEnabled=true;
+    },
+    onPress(actual,time){assert.equal(actual,button);assert.ok(time>2.1);}
+  });
+  assert.deepEqual(res,{sent:pressed,error:undefined});
+});
+test('ChatGPT ignores unrelated controls and uses only the closest send button',()=>{
+  const button={AXRole:'AXButton',AXTitle:'Send message (Enter)',AXEnabled:true};
+  const res=simulate('chatgpt',{
+    open:true,panel:'https://chatgpt.com/',outside:[sendButton()],
+    controls:[sendButton('Stop generating'),{AXRole:'AXWebArea',AXChildren:[sendButton()]},button],
+    onPress(actual){assert.equal(actual,button);}
+  });
+  assert.deepEqual(res,{sent:[9,'AXPress'],error:undefined});
+});
+test('ChatGPT uses a single delayed Return if the button is not exposed',()=>{
+  let waited=0;
+  const res=simulate('chatgpt',{
+    controls:[sendButton('音声モード')],outside:[sendButton()],
+    onWait({elapsed,field}){if (field.AXValue) waited=elapsed;}
+  });
+  assert.deepEqual(res,{sent:[47,9,36],error:undefined});
+  assert.ok(waited>=1.4);
+});
+test('ChatGPT draft mode and Claude never press the ChatGPT send button',()=>{
+  const controls=[sendButton()];
+  assert.deepEqual(simulate('chatgpt',{controls,draft:true}),{sent:[47,9],error:undefined});
+  assert.deepEqual(simulate('claude',{controls}),{sent:[14,9,36],error:undefined});
+});
+test('ChatGPT does not press a button that changed to a different action during the final check',()=>{
+  let reads=0;
+  const button={...sendButton(),get AXDescription(){return ++reads===1?'送信':'生成を停止';}};
+  const res=simulate('chatgpt',{controls:[button]});
+  assert.ok(res.error);
+  assert.deepEqual(res.sent,[47,9]);
+});
+for (const [reason,opts] of [
+  ['disabled',{controls:[{...sendButton(),AXEnabled:false}]}],
+  ['ambiguous',{controls:[sendButton(),sendButton()]}],
+  ['disappeared',{onWait({elapsed,composer}){if (elapsed>0.6) composer.AXChildren=[];},
+    controls:[{...sendButton(),AXEnabled:false}]}],
+  ['input edited',{onWait({field}){field.AXValue='edited';}}],
+  ['focus changed',{blur:true}],
+  ['clipboard changed',{onWait({board}){board.changeCount++;}}],
+  ['PR changed',{onWait({chrome}){chrome.windows[0].activeTab.url=()=>base+'0';}}],
+  ['Chrome no longer frontmost',{leave:true}]
+]) test('ChatGPT cancels before sending if '+reason,()=>{
+  const res=simulate('chatgpt',{controls:[sendButton()],...opts});
+  assert.ok(res.error);
+  assert.deepEqual(res.sent,[47,9]);
+});
+for (const [reason,opts,expected] of [
+  ['button action failed',{controls:[sendButton()],pressError:-25204},pressed],
+  ['text remained after click',{controls:[sendButton()],keepText:true},pressed],
+  ['text remained after Return',{keepText:true},[47,9,36]]
+]) test('ChatGPT reports uncertainty without a second submit when '+reason,()=>{
+  const res=simulate('chatgpt',opts);
+  assert.match(res.error.message,/再送/);
+  assert.deepEqual(res.sent,expected);
 });
