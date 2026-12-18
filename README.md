@@ -21,7 +21,7 @@ GitHub の PR 画面から、Claude または ChatGPT に日本語でレビュ�
 | [Claude](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) | `⌘ E` |
 | [ChatGPT](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) | `⌘ Shift .`（ピリオド） |
 
-Mac 版 Chrome 158 ＋ Violentmonkey でボタン表示を確認済みです。<br>
+Mac 版 Chrome ＋ Violentmonkey でボタン表示を確認済みです。<br>
 他の環境と、実際に投稿するまでの一連の動作は未検証です。
 
 ## セットアップ
